@@ -1,7 +1,7 @@
 name: NAVV Documents Lite build
 on:
   push:
-    branches: [navv-documents-lite-v0.1]
+    branches: [navv-documents-lite-v0.2]
     paths:
       - 'navv-documents-lite/build_sources.json'
       - '.github/workflows/navv-documents-lite-build.yml'
@@ -26,12 +26,12 @@ jobs:
           cd navv-documents-lite\windows
           copy ..\dist\NAVV_Documents_Lite.html .
           rc /nologo app.rc
-          cl /nologo /O2 /MT launcher.c app.res /Fe:NAVV_Documents_Lite.exe /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib
-          if not exist NAVV_Documents_Lite.exe exit /b 1
+          cl /nologo /O2 /MT launcher.c app.res /Fe:NAVV_Documents_Lite_0.2.exe /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib
+          if not exist NAVV_Documents_Lite_0.2.exe exit /b 1
       - uses: actions/upload-artifact@v4
         with:
           name: NAVV-Documents-Lite-Windows
-          path: navv-documents-lite/windows/NAVV_Documents_Lite.exe
+          path: navv-documents-lite/windows/NAVV_Documents_Lite_0.2.exe
   android:
     runs-on: ubuntu-latest
     steps:
@@ -54,11 +54,11 @@ jobs:
       - name: Build APK
         run: gradle -p navv-documents-lite/android :app:assembleDebug --no-daemon
       - name: Copy APK
-        run: cp navv-documents-lite/android/app/build/outputs/apk/debug/app-debug.apk NAVV_Documents_Lite_0.1.apk
+        run: cp navv-documents-lite/android/app/build/outputs/apk/debug/app-debug.apk NAVV_Documents_Lite_0.2.apk
       - uses: actions/upload-artifact@v4
         with:
           name: NAVV-Documents-Lite-Android
-          path: NAVV_Documents_Lite_0.1.apk
+          path: NAVV_Documents_Lite_0.2.apk
   smoke:
     runs-on: ubuntu-latest
     steps:
@@ -81,4 +81,4 @@ jobs:
         if: success()
         with:
           name: NAVV-Documents-Lite-Browser-Test
-          path: navv-documents-lite/phone-smoke.png
+          path: navv-documents-lite/test-output/
