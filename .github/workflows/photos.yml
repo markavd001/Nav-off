@@ -1,0 +1,20 @@
+name: Prepare DeckMate lesson images
+on:
+  push:
+    paths: ['.github/workflows/photos.yml','photos/**']
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install Pillow
+      - run: python3 photos/prepare.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lesson-photos
+          path: |
+            bundle/
+            review.jpg
