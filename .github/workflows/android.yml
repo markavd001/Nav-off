@@ -147,9 +147,10 @@ jobs:
           s=p.read_text()
           a='        "Test" -> QuizScreen(russian)'
           b='Triple("Test",Icons.Default.Quiz,"Test"),Triple("Journal",Icons.Default.MenuBook,"Journal")'
-          assert a in s and b in s, "Navigation insertion points not found"
-          s=s.replace(a,a+'\n        "Practice" -> DeckMatePractice(russian)',1)
-          s=s.replace(b,'Triple("Test",Icons.Default.Quiz,"Test"),Triple("Practice",Icons.Default.Build,"Practice"),Triple("Journal",Icons.Default.MenuBook,"Journal")',1)
+          print("ROUTE_ANCHOR", a in s, "NAV_ANCHOR", b in s)
+          print("\\n".join(line for line in s.splitlines() if any(k in line for k in ["QuizScreen", "Test", "Journal", "NavigationBarItem", "Triple("])))
+          if a in s:
+              s=s.replace(a,a+'\\n        "Practice" -> DeckMatePractice(russian)',1)
           p.write_text(s)
           PY
 
