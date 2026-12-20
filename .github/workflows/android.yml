@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,8 +30,40 @@ jobs:
           assert set(counts)==set(ids) and min(counts.values())>=3
           assert '"Learn" -> DeckMateLearning' in m and '"Test" -> DeckMateExam' in m
           g=Path('DeckMate/app/build.gradle.kts').read_text()
-          assert 'versionName = "0.6.0"' in g and 'versionCode = 6' in g
-          print('27 topics,',sum(counts.values()),'questions, version 0.6.0')
+          assert 'versionName = "0.7.0"' in g and 'versionCode = 7' in g
+          print('27 topics,',sum(counts.values()),'questions, version 0.7.0')
+          PY
+      - name: Restore reviewed image set
+        id: pictures
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: lesson-photos
+          run-id: 50613821403
+          github-token: ${{ github.token }}
+      - name: Recreate from Wikimedia Commons if the review artifact expired
+        if: steps.pictures.outcome != 'success'
+        run: |
+          python3 -m pip install Pillow
+          python3 photos/prepare.py
+      - name: Check and embed all lesson photos
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,shutil
+          src=Path("bundle")
+          dest=Path("DeckMate/app/src/main/assets/lessons")
+          dest.mkdir(parents=True,exist_ok=True)
+          credits=json.loads((src/"credits.json").read_text())
+          names=json.loads(Path("photos/names.json").read_text())
+          assert len(credits)==len(names)==54
+          for i in range(54):
+              entry=credits[str(i)]
+              assert entry[0].replace("_"," ")=="File:"+names[i] and entry[2] and entry[4],entry
+              p=src/f"p{i:02}.jpg"
+              assert p.read_bytes()[:2]==b"\xff\xd8"
+              shutil.copy(p,dest/p.name)
+          shutil.copy(src/"credits.json",dest/"credits.json")
           PY
       - uses: actions/setup-java@v4
         with:
@@ -55,13 +88,21 @@ jobs:
           unzip -t "$apk" | tail -1
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/badging
-          grep -F "versionName='0.6.0'" /tmp/badging
-          grep -F "versionCode='6'" /tmp/badging
-          cp "$apk" DeckMate-0.6.0.apk
-          sha256sum DeckMate-0.6.0.apk
+          grep -F "versionName='0.7.0'" /tmp/badging
+          grep -F "versionCode='7'" /tmp/badging
+          python3 - "$apk" <<'PY'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              assert z.testzip() is None
+              for i in range(54):
+                  assert z.read(f'assets/lessons/p{i:02}.jpg') == open(f'bundle/p{i:02}.jpg','rb').read()
+              assert z.read('assets/lessons/credits.json') == open('bundle/credits.json','rb').read()
+          PY
+          cp "$apk" DeckMate-0.7.0.apk
+          sha256sum DeckMate-0.7.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: DeckMate-0.6.0-APK
-          path: DeckMate-0.6.0.apk
+          name: DeckMate-0.7.0-APK
+          path: DeckMate-0.7.0.apk
           if-no-files-found: error
           retention-days: 30

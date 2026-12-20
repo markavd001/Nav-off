@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
   Surface(Modifier.fillMaxSize(), color=Background) {
    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
     if(!examRunning) Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-     Text("DeckMate 0.6.0",fontWeight=FontWeight.Bold,color=Navy)
+     Text("DeckMate 0.7.0",fontWeight=FontWeight.Bold,color=Navy)
      TextButton(onClick={russian=!russian;prefs.edit().putBoolean("language_ru",russian).apply()}) { Text(if(russian)"RU / EN" else "EN / RU") }
     }
     if (selected != null) TaskDetail(selected!!, prefs, russian, onBack={selected=null}, onSaved={refresh++})

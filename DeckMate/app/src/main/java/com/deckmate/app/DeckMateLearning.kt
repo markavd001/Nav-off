@@ -59,6 +59,7 @@ DeckTopic("A27","Мусор, сточные и балластные воды","G
      TextButton(onClick={expanded=if(expanded==t.id) "" else t.id}) { Text(if(expanded==t.id) if(russian)"Свернуть" else "Collapse" else if(russian)"Изучить тему" else "Study topic") }
      if(expanded==t.id) {
       TopicSection(if(russian)"Что это такое" else "What it is",if(russian)t.what else t.whatEn)
+      LessonPhotos(t.id,russian)
       TopicSection(if(russian)"Зачем нужно" else "Why it matters",if(russian)t.why else t.whyEn)
       TopicSection(if(russian)"Что делать" else "What to do",if(russian)t.action else t.actionEn)
       TopicSection(if(russian)"Что запомнить" else "Key concepts",if(russian)t.keyRu else t.keyEn)
