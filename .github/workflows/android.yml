@@ -157,6 +157,13 @@ jobs:
       - name: Inspect current app source
         run: sed -n '1,260p' DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt
 
+      - name: Upload reconstructed source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeckMate-source-review
+          path: DeckMate/
+          retention-days: 2
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
