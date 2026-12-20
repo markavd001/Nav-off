@@ -72,6 +72,88 @@ jobs:
           source_file.write_text("\n".join(lines) + "\n")
           PY
 
+      - name: Add DeckMate 0.5.0 practice modules
+        shell: bash
+        run: |
+          python3 - <<'PY'
+                    from pathlib import Path
+                    p=Path("DeckMate/app/src/main/java/com/deckmate/app/DeckMateV05.kt")
+                    p.write_text("""package com.deckmate.app
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          private val PNav=Color(0xFF071A2B)
+          @Composable fun DeckMatePractice(russian:Boolean) {
+           var page by remember { mutableIntStateOf(0) }
+           Column(Modifier.fillMaxSize().background(Color(0xFFF1F5F9))) {
+            Column(Modifier.fillMaxWidth().background(PNav).padding(18.dp)) {
+             Text(if(russian) "ПРАКТИКА" else "PRACTICE",color=Color.Cyan,fontSize=11.sp)
+             Text(if(russian) "Тренажёр палубной команды" else "Deck operations trainer",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+             Text(if(russian) "Сценарии • SMCP • навигация" else "Scenarios • SMCP • navigation",color=Color.LightGray)
+            }
+            TabRow(selectedTabIndex=page) { listOf(if(russian)"Сценарии" else "Scenarios","SMCP",if(russian)"Компас" else "Compass").forEachIndexed { i,s -> Tab(page==i,{page=i},text={Text(s)}) } }
+            when(page) { 0 -> PracticeScenarios(russian); 1 -> PracticePhrases(russian); else -> PracticeCompass(russian) }
+           }
+          }
+          private data class Scenario(val name:String,val situation:String,val answer:String)
+          @Composable private fun PracticeScenarios(ru:Boolean) {
+           val data=listOf(
+           Scenario("Вахта / Bridge watch","На радаре цель, CPA уменьшается, ситуация неясна.","Сохраняй наблюдение, проверь радарные и визуальные данные, CPA/TCPA, оцени ситуацию по МППСС. Докладывай OOW/капитану согласно standing orders. Не полагайся только на AIS."),
+           Scenario("Швартовка / Mooring","Швартовный конец под нагрузкой, рядом люди.","Предупреди людей, держись вне bight и snap-back/line-of-fire зон. При опасности останови работу и доложи ответственному офицеру. Не трогай нагруженный конец."),
+           Scenario("Замкнутое пространство / Enclosed space","Просят быстро зайти в танк без наряда и замера атмосферы.","Не входи. Требуются разрешение, изоляция, газоанализ, вентиляция, наблюдающий, связь и готовность спасения по процедуре судна. Не предпринимай самовольное спасение."),
+           Scenario("Грузовая вахта / Cargo watch","Во время грузовых операций неожиданно меняется давление.","Немедленно сообщи ответственному офицеру, следуй cargo plan и ship/shore checklist. Не переключай клапаны самостоятельно; остановка/ESD — только по процедуре и команде."),
+           Scenario("Человек за бортом / MOB","Ты увидел падение человека за борт.","Громко объяви Man overboard, подними тревогу, непрерывно указывай на человека, брось спасательный круг если доступен и немедленно сообщи на мостик.")
+           )
+           var expanded by remember { mutableIntStateOf(-1) }
+           LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            items(data) { d -> Card { Column(Modifier.fillMaxWidth().padding(14.dp)) {
+             Text(d.name,fontWeight=FontWeight.Bold,color=PNav); Text(d.situation,Modifier.padding(top=7.dp))
+             TextButton(onClick={expanded=if(expanded==data.indexOf(d))-1 else data.indexOf(d)}) { Text(if(expanded==data.indexOf(d)) if(ru)"Скрыть разбор" else "Hide" else if(ru)"Показать разбор" else "Show debrief") }
+             if(expanded==data.indexOf(d)) Text(d.answer,color=Color(0xFF245C85))
+            } } }
+            item { Text(if(ru)"Учебный материал. Всегда следуй SMS судна, muster list, командам капитана и процедурам компании." else "Training only. Always follow the vessel SMS, muster list, Master's orders and company procedures.",fontSize=11.sp,color=Color(0xFF8A4B18)) }
+           }
+          }
+          @Composable private fun PracticePhrases(ru:Boolean) {
+           val list=listOf("Stand by on VHF channel …" to "Будьте на связи на УКВ канале …","Report your position." to "Доложите местоположение.","Say again, please." to "Повторите, пожалуйста.","I require assistance." to "Мне требуется помощь.","Keep clear of the mooring lines." to "Держитесь подальше от швартовных концов.","Stop cargo operations." to "Остановить грузовые операции.","The vessel is not under command." to "Судно лишено возможности управляться.","I will call the Master." to "Я вызову капитана.","Steady on course …" to "Следовать курсом …","Report any abnormal condition immediately." to "Немедленно докладывайте об отклонениях.")
+           var translations by remember { mutableStateOf(true) }
+           LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+            item { Row { Text(if(ru)"Морской английский / SMCP" else "Maritime English / SMCP",Modifier.weight(1f),fontWeight=FontWeight.Bold); Switch(translations,{translations=it}) } }
+            items(list) { (en,local) -> Card { Column(Modifier.padding(14.dp)) { Text(en,fontWeight=FontWeight.SemiBold); if(translations) Text(local,color=Color.Gray,modifier=Modifier.padding(top=4.dp)) } } }
+           }
+          }
+          @Composable private fun PracticeCompass(ru:Boolean) {
+           var cc by remember { mutableStateOf("120") }; var dev by remember { mutableStateOf("3") }; var variation by remember { mutableStateOf("7") }; var answer by remember { mutableStateOf<Double?>(null) }
+           Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(if(ru)"Компасный → истинный курс" else "Compass → true course",fontWeight=FontWeight.Bold,fontSize=18.sp,color=PNav)
+            Text(if(ru)"Восток вводи со знаком +, запад — со знаком −. ИК = КК + девиация + склонение." else "East is positive, west negative. True = Compass + deviation + variation.")
+            OutlinedTextField(cc,{cc=it;answer=null},label={Text(if(ru)"Компасный курс °" else "Compass course °")},singleLine=true)
+            OutlinedTextField(dev,{dev=it;answer=null},label={Text(if(ru)"Девиация ° (E+ / W−)" else "Deviation ° (E+ / W−)")},singleLine=true)
+            OutlinedTextField(variation,{variation=it;answer=null},label={Text(if(ru)"Склонение ° (E+ / W−)" else "Variation ° (E+ / W−)")},singleLine=true)
+            Button(onClick={val c=cc.toDoubleOrNull();val d=dev.toDoubleOrNull();val v=variation.toDoubleOrNull();answer=if(c!=null&&d!=null&&v!=null)((c+d+v)%360+360)%360 else null},modifier=Modifier.fillMaxWidth()){Text(if(ru)"Рассчитать" else "Calculate")}
+            answer?.let { Text("%.1f°".format(it),fontSize=30.sp,fontWeight=FontWeight.Bold,color=PNav) }
+            Text(if(ru)"Проверь знаки поправок и судовые данные. Реальные расчёты сверяй с офицером." else "Verify correction signs and vessel data. Check real calculations with the responsible officer.",fontSize=11.sp,color=Color(0xFF8A4B18))
+           }
+          }""")
+                    main=Path("DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt")
+                    s=main.read_text()
+                    a='        "Test" -> QuizScreen(russian)'
+                    b='Triple("Test",Icons.Default.Quiz,"Test"),Triple("Journal",Icons.Default.MenuBook,"Journal")'
+                    assert a in s and b in s
+                    s=s.replace(a,a+'\n        "Practice" -> DeckMatePractice(russian)',1)
+                    s=s.replace(b,'Triple("Test",Icons.Default.Quiz,"Test"),Triple("Practice",Icons.Default.Build,"Practice"),Triple("Journal",Icons.Default.MenuBook,"Journal")',1)
+                    main.write_text(s)
+          
+          PY
+
       - name: Inspect current app source
         run: sed -n '1,260p' DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt
 
@@ -101,7 +183,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DeckMate-0.4.0-APK
+          name: DeckMate-0.5.0-APK
           path: DeckMate/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
