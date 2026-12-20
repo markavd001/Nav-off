@@ -39,6 +39,23 @@ jobs:
           unzip -q DeckMate-source.zip -d .
           test -f DeckMate/settings.gradle.kts
           test -f DeckMate/app/build.gradle.kts
+          python3 - <<'PY'
+          from pathlib import Path
+          build_file = Path("DeckMate/app/build.gradle.kts")
+          source = build_file.read_text()
+          marker = "    buildFeatures { compose = true }"
+          replacement = """    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              buildFeatures { compose = true }"""
+          if marker not in source:
+              raise SystemExit("Could not locate Android buildFeatures marker")
+          build_file.write_text(source.replace(marker, replacement, 1))
+          PY
 
       - name: Set up Java
         uses: actions/setup-java@v4
