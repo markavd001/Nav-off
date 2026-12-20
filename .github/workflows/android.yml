@@ -3,7 +3,7 @@ name: Build DeckMate APK
 on:
   push:
     paths:
-      - "DeckMate-source.zip"
+      - "source-parts/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -17,10 +17,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract DeckMate source
+      - name: Reconstruct and verify DeckMate source
+        shell: bash
         run: |
-          test -f DeckMate-source.zip
+          set -euo pipefail
+          cat \
+            source-parts/p1fix-a1.b64 source-parts/p1fix-a2.b64 source-parts/p1fix-a3.b64 source-parts/p1fix-a4.b64 source-parts/p1fix-a5.b64 \
+            source-parts/p1-02.b64 source-parts/p1-03.b64 source-parts/p1-04.b64 source-parts/p1-05.b64 \
+            source-parts/p1fix-f1.b64 source-parts/p1fix-f2.b64 source-parts/p1fix-f3.b64 source-parts/p1fix-f4.b64 source-parts/p1fix-f5.b64 \
+            source-parts/p1fix-g1.b64 source-parts/p1fix-g2.b64 source-parts/p1fix-g3.b64 source-parts/p1fix-g4.b64 source-parts/p1fix-g5.b64 \
+            source-parts/p1-08.b64 \
+            source-parts/part2.b64 \
+            source-parts/p3-01.b64 source-parts/p3-02.b64 source-parts/p3-03.b64 source-parts/p3-04.b64 \
+            source-parts/p3-05.b64 source-parts/p3-06.b64 source-parts/p3-07.b64 source-parts/p3-08.b64 \
+            source-parts/part4.b64 source-parts/part5.b64 source-parts/part6.b64 \
+            source-parts/part7.b64 source-parts/part8.b64 source-parts/part9.b64 > /tmp/deckmate-source.b64
+          test "$(wc -c < /tmp/deckmate-source.b64)" -eq 31600
+          base64 --decode /tmp/deckmate-source.b64 > DeckMate-source.zip
+          test "$(wc -c < DeckMate-source.zip)" -eq 23700
+          unzip -t DeckMate-source.zip
           unzip -q DeckMate-source.zip -d .
+          test -f DeckMate/settings.gradle.kts
+          test -f DeckMate/app/build.gradle.kts
 
       - name: Set up Java
         uses: actions/setup-java@v4
