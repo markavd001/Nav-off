@@ -1,219 +1,67 @@
 name: Build DeckMate APK
-
 on:
   push:
     paths:
-      - "source-parts/**"
-      - ".github/workflows/android.yml"
+      - 'DeckMate/**'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Reconstruct and verify DeckMate source
-        shell: bash
+      - uses: actions/checkout@v4
+      - name: Verify source and integration
         run: |
-          set -euo pipefail
-          cat \
-            source-parts/p1fix-a1.b64 source-parts/p1fix-a2.b64 source-parts/p1fix-a3.b64 source-parts/p1fix-a4.b64 source-parts/p1fix-a5.b64 \
-            source-parts/p1-02.b64 source-parts/p1-03.b64 source-parts/p1-04.b64 source-parts/p1-05.b64 \
-            source-parts/p1fix-f1.b64 source-parts/p1fix-f2.b64 source-parts/p1fix-f3.b64 source-parts/p1fix-f4.b64 source-parts/p1fix-f5.b64 \
-            source-parts/p1fix-g1.b64 source-parts/p1fix-g2.b64 source-parts/p1fix-g3.b64 source-parts/p1fix-g4.b64 source-parts/p1fix-g5.b64 \
-            source-parts/p1-08.b64 \
-            source-parts/part2.b64 \
-            source-parts/p3-01.b64 source-parts/p3-02.b64 source-parts/p3-03.b64 source-parts/p3-04.b64 \
-            source-parts/p3-05.b64 source-parts/p3-06.b64 source-parts/p3-07.b64 source-parts/p3-08.b64 \
-            source-parts/part4.b64 source-parts/part5.b64 source-parts/part6.b64 \
-            source-parts/part7.b64 source-parts/part8.b64 source-parts/part9.b64 > /tmp/deckmate-source.b64
-          test "$(wc -c < /tmp/deckmate-source.b64)" -eq 31600
-          base64 --decode /tmp/deckmate-source.b64 > DeckMate-source.zip
-          test "$(wc -c < DeckMate-source.zip)" -eq 23700
-          unzip -t DeckMate-source.zip
-          unzip -q DeckMate-source.zip -d .
-          test -f DeckMate/settings.gradle.kts
-          test -f DeckMate/app/build.gradle.kts
           python3 - <<'PY'
           from pathlib import Path
-          build_file = Path("DeckMate/app/build.gradle.kts")
-          source = build_file.read_text()
-          marker = "    buildFeatures { compose = true }"
-          replacement = """    compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-              buildFeatures { compose = true }"""
-          if marker not in source:
-              raise SystemExit("Could not locate Android buildFeatures marker")
-          build_file.write_text(source.replace(marker, replacement, 1))
+          import re
+          from collections import Counter
+          p=Path('DeckMate/app/src/main/java/com/deckmate/app')
+          l=(p/'DeckMateLearning.kt').read_text()
+          e=(p/'DeckMateExam.kt').read_text()
+          m=(p/'MainActivity.kt').read_text()
+          ids=[f'A{i:02}' for i in range(1,28)]
+          assert re.findall(r'^DeckTopic\("(A\d+)"',l,re.M)==ids
+          counts=Counter(re.findall(r'^ExamQ\("(A\d+)"',e,re.M)+re.findall(r'^ QuizQuestion\("(A\d+)"',m,re.M))
+          assert set(counts)==set(ids) and min(counts.values())>=3
+          assert '"Learn" -> DeckMateLearning' in m and '"Test" -> DeckMateExam' in m
+          g=Path('DeckMate/app/build.gradle.kts').read_text()
+          assert 'versionName = "0.6.0"' in g and 'versionCode = 6' in g
+          print('27 topics,',sum(counts.values()),'questions, version 0.6.0')
           PY
-          python3 - <<'PY'
-          from pathlib import Path
-          source_file = Path("DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt")
-          lines = source_file.read_text().splitlines()
-          fixed = False
-          for index, line in enumerate(lines):
-              if line.lstrip().startswith('QuizQuestion("A20"'):
-                  if not line.rstrip().endswith(","):
-                      lines[index] = line + ","
-                  fixed = True
-                  break
-          if not fixed:
-              raise SystemExit("Could not locate A20 question to fix quiz list separator")
-          source_file.write_text("\n".join(lines) + "\n")
-          PY
-
-      - name: Add DeckMate 0.5.0 practice modules
-        shell: bash
-        run: |
-          cat > DeckMate/app/src/main/java/com/deckmate/app/DeckMateV05.kt <<'KOTLIN'
-          package com.deckmate.app
-          import androidx.compose.foundation.background
-          import androidx.compose.foundation.layout.*
-          import androidx.compose.foundation.lazy.LazyColumn
-          import androidx.compose.foundation.lazy.items
-          import androidx.compose.material3.*
-          import androidx.compose.runtime.*
-          import androidx.compose.ui.Modifier
-          import androidx.compose.ui.graphics.Color
-          import androidx.compose.ui.text.font.FontWeight
-          import androidx.compose.ui.unit.dp
-          import androidx.compose.ui.unit.sp
-          private val PNav=Color(0xFF071A2B)
-          @Composable fun DeckMatePractice(russian:Boolean) {
-           var page by remember { mutableIntStateOf(0) }
-           Column(Modifier.fillMaxSize().background(Color(0xFFF1F5F9))) {
-            Column(Modifier.fillMaxWidth().background(PNav).padding(18.dp)) {
-             Text(if(russian) "ПРАКТИКА" else "PRACTICE",color=Color.Cyan,fontSize=11.sp)
-             Text(if(russian) "Тренажёр палубной команды" else "Deck operations trainer",color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
-            }
-            TabRow(selectedTabIndex=page) { listOf(if(russian)"Сценарии" else "Scenarios","SMCP",if(russian)"Компас" else "Compass").forEachIndexed { i,s -> Tab(page==i,{page=i},text={Text(s)}) } }
-            when(page) { 0 -> PScenarios(russian); 1 -> PPhrases(russian); else -> PCompass(russian) }
-           }
-          }
-          private data class PScenario(val title:String,val situation:String,val answer:String)
-          @Composable private fun PScenarios(ru:Boolean) {
-           val data=listOf(
-           PScenario("Вахта / Bridge watch","На радаре цель, CPA уменьшается.","Сохраняй наблюдение, проверь визуальные и радарные данные, CPA/TCPA, оцени ситуацию по МППСС. Докладывай OOW/капитану по standing orders. Не полагайся только на AIS."),
-           PScenario("Швартовка / Mooring","Швартовный конец под нагрузкой, рядом люди.","Предупреди людей, держись вне bight и snap-back зон. При опасности останови работу и доложи ответственному офицеру. Не трогай нагруженный конец."),
-           PScenario("Замкнутое пространство / Enclosed space","Просят зайти в танк без наряда и замера атмосферы.","Не входи. Нужны разрешение, изоляция, газоанализ, вентиляция, наблюдающий, связь и готовность спасения по процедуре судна. Не предпринимай самовольное спасение."),
-           PScenario("Грузовая вахта / Cargo watch","Во время грузовых операций неожиданно меняется давление.","Немедленно сообщи ответственному офицеру, следуй cargo plan и ship/shore checklist. Не переключай клапаны самостоятельно; остановка/ESD — только по процедуре и команде."),
-           PScenario("Человек за бортом / MOB","Ты увидел падение человека за борт.","Громко объяви Man overboard, подними тревогу, непрерывно указывай на человека, брось спасательный круг если доступен и сообщи на мостик.")
-           )
-           var opened by remember { mutableIntStateOf(-1) }
-           LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            items(data) { d -> Card { Column(Modifier.fillMaxWidth().padding(14.dp)) {
-             Text(d.title,fontWeight=FontWeight.Bold,color=PNav); Text(d.situation,Modifier.padding(top=6.dp))
-             TextButton(onClick={opened=if(opened==data.indexOf(d))-1 else data.indexOf(d)}) { Text(if(opened==data.indexOf(d)) if(ru)"Скрыть" else "Hide" else if(ru)"Разбор" else "Debrief") }
-             if(opened==data.indexOf(d)) Text(d.answer,color=Color(0xFF245C85),modifier=Modifier.padding(top=4.dp))
-            } } }
-            item { Text(if(ru)"Учебный материал. Следуй SMS судна, muster list и командам капитана." else "Training only. Follow vessel SMS, muster list and Master's orders.",fontSize=11.sp) }
-           }
-          }
-          @Composable private fun PPhrases(ru:Boolean) {
-           val phrases=listOf("Stand by on VHF channel …" to "Будьте на связи на УКВ канале …","Report your position." to "Доложите местоположение.","Say again, please." to "Повторите, пожалуйста.","I require assistance." to "Мне требуется помощь.","Keep clear of the mooring lines." to "Держитесь подальше от швартовных концов.","Stop cargo operations." to "Остановить грузовые операции.","The vessel is not under command." to "Судно лишено возможности управляться.","I will call the Master." to "Я вызову капитана.","Steady on course …" to "Следовать курсом …")
-           var translate by remember { mutableStateOf(true) }
-           LazyColumn(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-            item { Row { Text(if(ru)"Морской английский / SMCP" else "Maritime English / SMCP",Modifier.weight(1f),fontWeight=FontWeight.Bold); Switch(translate,{translate=it}) } }
-            items(phrases) { (en,local) -> Card { Column(Modifier.padding(14.dp)) { Text(en,fontWeight=FontWeight.SemiBold); if(translate) Text(local,color=Color.Gray) } } }
-           }
-          }
-          @Composable private fun PCompass(ru:Boolean) {
-           var cc by remember { mutableStateOf("120") }; var dev by remember { mutableStateOf("3") }; var variation by remember { mutableStateOf("7") }; var answer by remember { mutableStateOf<Double?>(null) }
-           Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-            Text(if(ru)"Компасный → истинный курс" else "Compass → true course",fontWeight=FontWeight.Bold,fontSize=18.sp,color=PNav)
-            Text(if(ru)"Восток: +, запад: −. ИК = КК + девиация + склонение." else "East: +, west: −. True = Compass + deviation + variation.")
-            OutlinedTextField(cc,{cc=it;answer=null},label={Text(if(ru)"Компасный курс °" else "Compass course °")},singleLine=true)
-            OutlinedTextField(dev,{dev=it;answer=null},label={Text(if(ru)"Девиация °" else "Deviation °")},singleLine=true)
-            OutlinedTextField(variation,{variation=it;answer=null},label={Text(if(ru)"Склонение °" else "Variation °")},singleLine=true)
-            Button(onClick={val c=cc.toDoubleOrNull();val d=dev.toDoubleOrNull();val v=variation.toDoubleOrNull();answer=if(c!=null&&d!=null&&v!=null)((c+d+v)%360+360)%360 else null},modifier=Modifier.fillMaxWidth()){Text(if(ru)"Рассчитать" else "Calculate")}
-            answer?.let { Text("%.1f°".format(it),fontSize=30.sp,fontWeight=FontWeight.Bold,color=PNav) }
-            Text(if(ru)"Проверь знаки поправок и судовые данные. Реальные расчёты сверяй с офицером." else "Verify correction signs and vessel data with the responsible officer.",fontSize=11.sp)
-           }
-          }
-          KOTLIN
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path("DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt")
-          s=p.read_text()
-          a='        "Test" -> QuizScreen(russian)'
-          b='Triple("Test",Icons.Default.Quiz,"Test"),Triple("Journal",Icons.Default.MenuBook,"Journal")'
-          print("ROUTE_ANCHOR", a in s, "NAV_ANCHOR", b in s)
-          print("\\n".join(line for line in s.splitlines() if any(k in line for k in ["QuizScreen", "Test", "Journal", "NavigationBarItem", "Triple("])))
-          if a in s:
-              s=s.replace(a,a+'\\n        "Practice" -> DeckMatePractice(russian)',1)
-          p.write_text(s)
-          PY
-
-      - name: Install full theory and exam modules
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL 'https://sdmntprindiasocentral.oaiusercontent.com/files/00000000-f6bc-8211-a0af-437b307510db/raw?se=2026-12-20T09%3A04%3A05Z&sp=r&sv=2026-06-06&sr=b&scid=24692c56-f818-5ca8-a827-aa29dbb3ddc7&skoid=c094fe1e-1dc0-485a-8de0-10ab942be48f&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-20T00%3A35%3A02Z&ske=2026-12-21T00%3A35%3A02Z&sks=b&skv=2026-06-06&sig=tgzaOiagGMENfeOGXln9z5mUI1J60KDQgjpHBelATjM%3D' -o /tmp/deckmate-overhaul.zip
-          unzip -oq /tmp/deckmate-overhaul.zip -d DeckMate
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path("DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt")
-          s=p.read_text()
-          s=s.replace('"Learn" -> Learning(russian)','"Learn" -> DeckMateLearning(russian)')
-          s=s.replace('"Test" -> QuizScreen(russian)','"Test" -> DeckMateExam(russian)')
-          if '"Practice" -> DeckMatePractice(russian)' not in s:
-              s=s.replace('"Test" -> DeckMateExam(russian)','"Test" -> DeckMateExam(russian)\\n       "Practice" -> DeckMatePractice(russian)',1)
-          old='Triple("Test",Icons.Default.Quiz,"Test"),Triple("Journal",Icons.Default.MenuBook,"Journal")'
-          new='Triple("Test",Icons.Default.Quiz,"Test"),Triple("Practice",Icons.Default.DirectionsBoat,"Practice"),Triple("Journal",Icons.Default.MenuBook,"Journal")'
-          if old in s: s=s.replace(old,new,1)
-          p.write_text(s)
-          g=Path("DeckMate/app/build.gradle.kts")
-          b=g.read_text().replace('versionCode = 4','versionCode = 5').replace('versionName = "0.4.0"','versionName = "0.6.0"')
-          g.write_text(b)
-          PY
-
-      - name: Inspect current app source
-        run: sed -n '1,260p' DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt
-
-      - name: Upload reconstructed source for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: DeckMate-source-review
-          path: DeckMate/
-          retention-days: 2
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
         with:
           packages: ''
-
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
-
-      - name: Build debug APK
+          gradle-version: '8.9'
+      - name: Build APK
         working-directory: DeckMate
-        run: gradle assembleDebug --no-daemon
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=DeckMate/app/build/outputs/apk/debug/app-debug.apk
+          unzip -t "$apk" | tail -1
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > /tmp/badging
+          grep -F "versionName='0.6.0'" /tmp/badging
+          grep -F "versionCode='6'" /tmp/badging
+          cp "$apk" DeckMate-0.6.0.apk
+          sha256sum DeckMate-0.6.0.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: DeckMate-0.5.0-APK
-          path: DeckMate/app/build/outputs/apk/debug/app-debug.apk
+          name: DeckMate-0.6.0-APK
+          path: DeckMate-0.6.0.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
