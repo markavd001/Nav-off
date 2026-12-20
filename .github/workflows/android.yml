@@ -69,7 +69,7 @@ jobs:
                   break
           if not fixed:
               raise SystemExit("Could not locate A20 question to fix quiz list separator")
-          source_file.write_text("\\n".join(lines) + "\\n")
+          source_file.write_text("\n".join(lines) + "\n")
           PY
 
       - name: Set up Java
