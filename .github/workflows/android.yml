@@ -56,6 +56,21 @@ jobs:
               raise SystemExit("Could not locate Android buildFeatures marker")
           build_file.write_text(source.replace(marker, replacement, 1))
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          source_file = Path("DeckMate/app/src/main/java/com/deckmate/app/MainActivity.kt")
+          lines = source_file.read_text().splitlines()
+          fixed = False
+          for index, line in enumerate(lines):
+              if line.lstrip().startswith('QuizQuestion("A20"'):
+                  if not line.rstrip().endswith(","):
+                      lines[index] = line + ","
+                  fixed = True
+                  break
+          if not fixed:
+              raise SystemExit("Could not locate A20 question to fix quiz list separator")
+          source_file.write_text("\\n".join(lines) + "\\n")
+          PY
 
       - name: Set up Java
         uses: actions/setup-java@v4
