@@ -7,7 +7,7 @@ def get(url):
  req=ur.Request(url,headers={'User-Agent':'DeckMateTraining/0.7 (https://github.com/markavd001/Nav-off)'})
  return ur.urlopen(req,timeout=20).read()
 def clean(s):return ' '.join(html.unescape(re.sub('<[^>]*>','',s)).split())
-sheet=Image.new('RGB',(960,9*124),'#102539')
+sheet=Image.new('RGB',(960,18*124),'#102539')
 draw=ImageDraw.Draw(sheet)
 meta={}
 for k in range(0,len(names),6):
